@@ -2182,7 +2182,10 @@
             const videos = Array.isArray(house.videos)
                 ? house.videos
                 : String(house.videos || '').split(/\r?\n|,/).map(v => v.trim()).filter(Boolean);
-            const mediaSection = isPremium ? `
+            // Property videos are available to Basic and Premium users.
+            // Other premium-only information (exact location, owner contacts,
+            // roommate tools and precise map access) remains gated separately.
+            const mediaSection = `
                 <div class="property-media-section">
                     <h4><i class="fas fa-video" style="margin-right:8px;color:var(--primary-blue);"></i>Property Videos</h4>
                     ${videos.length ? `
@@ -2195,12 +2198,6 @@
                             <span>No property videos have been added yet.</span>
                         </div>
                     `}
-                </div>
-            ` : `
-                <div class="property-media-section" style="border:1px solid var(--border);border-radius:12px;padding:1rem;">
-                    <h4><i class="fas fa-lock" style="margin-right:8px;color:#d4a017;"></i>Premium Property Videos</h4>
-                    <p style="color:var(--text-secondary);">Upgrade to Premium to watch property videos.</p>
-                    <button type="button" class="btn btn-gold btn-sm" onclick="showPremiumPrompt()"><i class="fas fa-crown"></i> Unlock Videos</button>
                 </div>
             `;
 
@@ -2368,29 +2365,26 @@
 
 
         async function setPremium() {
-    if (!currentUser) {
-        openAuthModal();
-        showToast('Login required', 'Log in or create an account to upgrade.', 'error');
-        return;
-    }
-
-    try {
-        const data = await api('/payments/paystack/initialize', {
-            method: 'POST'
-        });
-
-        if (!data.payment_link) {
-            throw new Error('Payment link was not returned by the server.');
+            if (!currentUser) {
+                openAuthModal();
+                showToast('Login required', 'Log in or create an account to upgrade.', 'error');
+                return;
+            }
+            try {
+                // Open Paystack checkout. The backend verifies the transaction
+                // before activating the user's Premium subscription.
+                const data = await api('/payments/paystack/initialize', { method: 'POST' });
+                if (!data || !data.payment_link) {
+                    throw new Error('The payment link was not returned by the server.');
+                }
+                window.location.href = data.payment_link;
+            } catch (e) {
+                showToast('Payment failed', e.message, 'error');
+            }
         }
 
-        window.location.href = data.payment_link;
 
-    } catch (e) {
-        showToast('Payment failed', e.message, 'error');
-    }
-        }
-
-        // Called on page load after Flutterwave redirects back with ?payment=...
+        // Called on page load after the Paystack callback redirects back with ?payment=...
         function handlePaymentReturn() {
             const params = new URLSearchParams(window.location.search);
             const payment = params.get('payment');

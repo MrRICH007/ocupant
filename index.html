@@ -2368,21 +2368,27 @@
 
 
         async function setPremium() {
-            if (!currentUser) {
-                openAuthModal();
-                showToast('Login required', 'Log in or create an account to upgrade.', 'error');
-                return;
-            }
-            try {
-                // Opens Flutterwave checkout in the same tab; the backend verifies
-                // the payment and credits Premium when the user is redirected back.
-                const data = await api('/payments/flutterwave/initialize', { method: 'POST' });
-                window.location.href = data.payment_link;
-            } catch (e) {
-                showToast('Payment failed', e.message, 'error');
-            }
+    if (!currentUser) {
+        openAuthModal();
+        showToast('Login required', 'Log in or create an account to upgrade.', 'error');
+        return;
+    }
+
+    try {
+        const data = await api('/payments/paystack/initialize', {
+            method: 'POST'
+        });
+
+        if (!data.payment_link) {
+            throw new Error('Payment link was not returned by the server.');
         }
 
+        window.location.href = data.payment_link;
+
+    } catch (e) {
+        showToast('Payment failed', e.message, 'error');
+    }
+        }
 
         // Called on page load after Flutterwave redirects back with ?payment=...
         function handlePaymentReturn() {

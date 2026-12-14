@@ -301,7 +301,9 @@ async function loadHouses() {
                 <td>${h.location}</td>
                 <td>${h.type}</td>
                 <td><span class="pill ${h.status}">${h.status}</span></td>
-                <td>₦${Number(h.firstYearPrice || 0).toLocaleString()}</td>
+                <td><input type="number" min="0" id="quickFirstPrice_${h.id}" value="${Number(h.firstYearPrice || 0)}" style="width:110px;padding:6px;background:var(--surface);color:var(--text-primary);border:1px solid var(--border);border-radius:6px;" title="First year price">
+                    <input type="number" min="0" id="quickSubPrice_${h.id}" value="${Number(h.subsequentPrice || 0)}" style="width:110px;padding:6px;margin-top:4px;background:var(--surface);color:var(--text-primary);border:1px solid var(--border);border-radius:6px;" title="Subsequent price">
+                    <button class="btn btn-primary btn-sm" style="margin-top:5px" onclick="saveQuickPrices(${h.id})"><i class="fas fa-save"></i> Save prices</button></td>
                 <td>${h.owner ? h.owner.name : ''}</td>
                 <td><div class="row-actions">
                     <button class="btn btn-outline btn-sm" onclick="openHouseForm(${h.id})"><i class="fas fa-edit"></i></button>
@@ -458,6 +460,30 @@ async function saveHouse() {
         closeHouseForm();
         await loadHouses();
         showToast('Saved', 'Property ' + (editingId ? 'updated' : 'created') + ' successfully.', 'success');
+    } catch (e) { showToast('Save failed', e.message, 'error'); }
+}
+
+
+async function saveQuickPrices(id) {
+    const h = housesCache.find(item => String(item.id) === String(id));
+    if (!h) { showToast('Save failed', 'Property not found in current list.', 'error'); return; }
+    const firstYearPrice = Number(document.getElementById('quickFirstPrice_' + id).value);
+    const subsequentPrice = Number(document.getElementById('quickSubPrice_' + id).value);
+    if (!Number.isFinite(firstYearPrice) || firstYearPrice < 0 || !Number.isFinite(subsequentPrice) || subsequentPrice < 0) {
+        showToast('Invalid price', 'Enter valid non-negative prices for both years.', 'error'); return;
+    }
+    const body = {
+        title: h.title, location: h.location, genericLocation: h.genericLocation || '',
+        type: h.type, status: h.status, beds: Number(h.beds || 0), baths: Number(h.baths || 0),
+        area: h.area || '', image: h.image || '', googleMapsUrl: h.googleMapsUrl || '',
+        videos: h.videos || [], firstYearPrice, subsequentPrice,
+        ownerName: h.owner?.name || '', ownerPhone: h.owner?.phone || '',
+        ownerWhatsapp: h.owner?.whatsapp || '', description: h.description || ''
+    };
+    try {
+        await api('/houses/' + id, { method: 'PUT', body: JSON.stringify(body) });
+        await loadHouses();
+        showToast('Prices saved', 'Property prices have been updated.', 'success');
     } catch (e) { showToast('Save failed', e.message, 'error'); }
 }
 
